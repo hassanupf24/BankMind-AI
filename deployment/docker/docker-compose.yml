@@ -1,0 +1,118 @@
+# ═══════════════════════════════════════════════════════════════════
+# BankMind AI Suite - Docker Compose
+# ═══════════════════════════════════════════════════════════════════
+# Usage:
+#   docker-compose up -d          # Start all services
+#   docker-compose logs -f api    # Follow API logs
+#   docker-compose down           # Stop all services
+
+version: "3.9"
+
+services:
+  # ─── API Gateway ────────────────────────────────────────────────
+  api:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile
+    container_name: bankmind-api
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+      - DEBUG=false
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-change-me-in-production}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - bankmind-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─── Dashboard ──────────────────────────────────────────────────
+  dashboard:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile.dashboard
+    container_name: bankmind-dashboard
+    ports:
+      - "8501:8501"
+    environment:
+      - API_URL=http://api:8000
+    depends_on:
+      - api
+    restart: unless-stopped
+    networks:
+      - bankmind-net
+
+  # ─── PostgreSQL ────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: bankmind-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: bankmind_db
+      POSTGRES_USER: bankmind
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bankmind_dev_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bankmind -d bankmind_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - bankmind-net
+
+  # ─── Redis ─────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: bankmind-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - bankmind-net
+
+  # ─── Celery Worker ─────────────────────────────────────────────
+  celery-worker:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile
+    container_name: bankmind-celery
+    command: celery -A bank_ai_suite.core.celery_app worker --loglevel=info --concurrency=4
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+      - POSTGRES_HOST=postgres
+    depends_on:
+      - redis
+      - postgres
+    restart: unless-stopped
+    networks:
+      - bankmind-net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  bankmind-net:
+    driver: bridge

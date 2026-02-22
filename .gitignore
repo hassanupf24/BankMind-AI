@@ -1,0 +1,65 @@
+# ─── Python ──────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# ─── Virtual Environments ───────────────────────────────────────
+.env
+.venv/
+venv/
+env/
+ENV/
+
+# ─── IDE ─────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# ─── Testing ────────────────────────────────────────────────────
+.pytest_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+
+# ─── Models ─────────────────────────────────────────────────────
+models/*.pkl
+models/*.joblib
+models/*.h5
+models/*.pt
+
+# ─── Data ────────────────────────────────────────────────────────
+data/*.csv
+data/*.xlsx
+data/*.parquet
+*.db
+*.sqlite3
+
+# ─── Logs ────────────────────────────────────────────────────────
+logs/
+*.log
+
+# ─── OS ──────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ─── Docker ──────────────────────────────────────────────────────
+.dockerignore
+
+# ─── Misc ────────────────────────────────────────────────────────
+*.bak
+*.tmp
+.mypy_cache/
+.ruff_cache/

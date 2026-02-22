@@ -1,0 +1,162 @@
+# 📋 Compliance Mapping Document
+
+## BankMind AI Suite — Regulatory Compliance Framework
+
+---
+
+## 1. Basel III Compliance
+
+### Capital Adequacy Metrics
+
+| Metric | Formula | Minimum | BankMind Implementation |
+|--------|---------|---------|------------------------|
+| Capital Adequacy Ratio (CAR) | (T1 + T2) / RWA | ≥ 8% | `reporting_agent` → `capital_adequacy` |
+| Tier 1 Capital Ratio | T1 / RWA | ≥ 6% | `reporting_agent` → `financial_ratios` |
+| Common Equity Tier 1 | CET1 / RWA | ≥ 4.5% | `reporting_agent` → `financial_ratios` |
+| Capital Conservation Buffer | CAR - Minimum | ≥ 2.5% | `reporting_agent` → `compliance_check` |
+| Countercyclical Buffer | Variable | 0-2.5% | Configurable via settings |
+
+### Liquidity Metrics
+
+| Metric | Formula | Minimum | BankMind Implementation |
+|--------|---------|---------|------------------------|
+| Liquidity Coverage Ratio (LCR) | Liquid Assets / Net Cash Outflows | ≥ 100% | `reporting_agent` → `liquidity_report` |
+| Net Stable Funding Ratio (NSFR) | Available Stable Funding / Required Stable Funding | ≥ 100% | Planned: Phase 7 |
+
+### Risk Metrics
+
+| Metric | Purpose | BankMind Implementation |
+|--------|---------|------------------------|
+| Value at Risk (VaR) | Market risk exposure | `risk_agent` → `portfolio_risk` |
+| Conditional VaR (CVaR) | Tail risk measure | `risk_agent` → `portfolio_risk` |
+| Stress Testing | Capital adequacy under stress | `risk_agent` → `stress_test` |
+| Monte Carlo Simulation | Risk distribution modeling | `risk_agent` → `monte_carlo` |
+
+---
+
+## 2. Basel II Alignment
+
+### Pillar 1: Minimum Capital Requirements
+
+| Requirement | BankMind Component |
+|-------------|-------------------|
+| Credit Risk RWA calculation | `risk_agent` → credit scoring + portfolio analysis |
+| Market Risk measurement | `risk_agent` → VaR, CVaR |
+| Operational Risk indicators | `operations_agent` → process metrics |
+
+### Pillar 2: Supervisory Review
+
+| Requirement | BankMind Component |
+|-------------|-------------------|
+| Internal Capital Adequacy Assessment (ICAAP) | `reporting_agent` + `strategy_agent` |
+| Risk governance framework | RBAC + Audit Trail |
+| Stress testing program | `risk_agent` → stress scenarios |
+
+### Pillar 3: Market Discipline
+
+| Requirement | BankMind Component |
+|-------------|-------------------|
+| Capital disclosure | `reporting_agent` → financial statements |
+| Risk exposure disclosure | `risk_agent` → portfolio reports |
+| Regulatory report generation | `reporting_agent` → compliance reports |
+
+---
+
+## 3. SOX Compliance Support
+
+| SOX Requirement | BankMind Implementation |
+|----------------|------------------------|
+| Internal controls over financial reporting | Audit trail on all data access |
+| Access controls | RBAC with 6 role levels |
+| Audit trail | Immutable audit log with export |
+| Change management | Git-based version control |
+| Data integrity | Validation engine + schema enforcement |
+| Segregation of duties | Role-based agent access control |
+
+---
+
+## 4. AML/KYC Support
+
+| Feature | BankMind Component |
+|---------|-------------------|
+| Transaction monitoring | `fraud_agent` → real-time scoring |
+| Unusual activity detection | `fraud_agent` → anomaly detection |
+| Customer behavior profiling | `fraud_agent` → behavior modeling |
+| Risk scoring | `fraud_agent` → fraud scores |
+| Alert generation | `fraud_agent` → flagged transactions |
+| Customer segmentation | `market_agent` → segmentation |
+
+---
+
+## 5. Data Governance
+
+| Requirement | Implementation |
+|-------------|----------------|
+| Data quality monitoring | `data.validation.validator` → quality scoring |
+| Data lineage | ETL pipeline with audit entries |
+| Schema enforcement | Pydantic models on all data IO |
+| Access logging | Audit trail on all data reads |
+| Encryption at rest | Fernet encryption module |
+| Retention policies | Configurable via settings |
+
+---
+
+## 6. Model Risk Management
+
+| Requirement | Implementation |
+|-------------|----------------|
+| Model documentation | Each agent has docstrings and schema definitions |
+| Model validation | Test suite with expected outputs |
+| Explainability | SHAP / feature importance in risk & fraud agents |
+| Drift monitoring | Configurable drift threshold (`DRIFT_THRESHOLD`) |
+| Model versioning | Model storage path with version tracking |
+| Performance monitoring | Agent metrics + health checks |
+
+---
+
+## 7. Compliance Flags
+
+The system supports configurable compliance flags:
+
+```python
+class ComplianceStandard(str, Enum):
+    BASEL_II = "basel_ii"
+    BASEL_III = "basel_iii"
+    IFRS_9 = "ifrs_9"
+    SOX = "sox"
+    PCI_DSS = "pci_dss"
+    GDPR = "gdpr"
+    LOCAL_REGULATION = "local_regulation"
+```
+
+Reports can be generated against specific standards:
+
+```json
+{
+  "report_type": "capital_adequacy",
+  "compliance_standards": ["basel_iii", "sox"],
+  "financial_data": { ... }
+}
+```
+
+---
+
+## 8. Audit Readiness
+
+### Automated Audit Artifacts
+
+| Artifact | Generated By |
+|----------|-------------|
+| Financial statements | Reporting Agent |
+| Capital adequacy reports | Reporting Agent |
+| Risk assessment summaries | Risk Agent |
+| Fraud detection logs | Fraud Agent |
+| System access logs | Audit Logger |
+| Decision trails | All agents (via BaseAgent) |
+| Model performance reports | Agent metrics |
+
+### Export Formats
+
+- JSON (machine-readable audit trail)
+- PDF (regulatory submission - via Jinja2 templates)
+- Excel (financial data analysis)

@@ -1,0 +1,276 @@
+# ═══════════════════════════════════════════════════════════════════
+# BankMind AI Suite - Kubernetes Deployment
+# ═══════════════════════════════════════════════════════════════════
+# Apply: kubectl apply -f deployment.yaml
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bankmind
+  labels:
+    app: bankmind-ai
+
+---
+# ─── ConfigMap ────────────────────────────────────────────────────
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bankmind-config
+  namespace: bankmind
+data:
+  ENVIRONMENT: "production"
+  DEBUG: "false"
+  LOG_LEVEL: "INFO"
+  POSTGRES_HOST: "postgres-service"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "bankmind_db"
+  REDIS_HOST: "redis-service"
+  REDIS_PORT: "6379"
+
+---
+# ─── Secrets (use proper secret management in production) ────────
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bankmind-secrets
+  namespace: bankmind
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: "change-in-production"
+  JWT_SECRET_KEY: "change-to-strong-random-key"
+  ENCRYPTION_KEY: "change-to-generated-key"
+
+---
+# ─── API Deployment ──────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bankmind-api
+  namespace: bankmind
+  labels:
+    app: bankmind-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: bankmind-api
+  template:
+    metadata:
+      labels:
+        app: bankmind-api
+    spec:
+      containers:
+        - name: api
+          image: bankmind-ai/api:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: bankmind-config
+            - secretRef:
+                name: bankmind-secrets
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 30
+
+---
+# ─── API Service ─────────────────────────────────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: bankmind-api-service
+  namespace: bankmind
+spec:
+  selector:
+    app: bankmind-api
+  ports:
+    - port: 80
+      targetPort: 8000
+  type: LoadBalancer
+
+---
+# ─── Dashboard Deployment ────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bankmind-dashboard
+  namespace: bankmind
+  labels:
+    app: bankmind-dashboard
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bankmind-dashboard
+  template:
+    metadata:
+      labels:
+        app: bankmind-dashboard
+    spec:
+      containers:
+        - name: dashboard
+          image: bankmind-ai/dashboard:latest
+          ports:
+            - containerPort: 8501
+          env:
+            - name: API_URL
+              value: "http://bankmind-api-service"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bankmind-dashboard-service
+  namespace: bankmind
+spec:
+  selector:
+    app: bankmind-dashboard
+  ports:
+    - port: 80
+      targetPort: 8501
+  type: LoadBalancer
+
+---
+# ─── PostgreSQL StatefulSet ──────────────────────────────────────
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: bankmind
+spec:
+  serviceName: postgres-service
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: bankmind_db
+            - name: POSTGRES_USER
+              value: bankmind
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bankmind-secrets
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-service
+  namespace: bankmind
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+  clusterIP: None
+
+---
+# ─── Redis Deployment ────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: bankmind
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-service
+  namespace: bankmind
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+
+---
+# ─── Horizontal Pod Autoscaler ───────────────────────────────────
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: bankmind-api-hpa
+  namespace: bankmind
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: bankmind-api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
